@@ -2399,155 +2399,95 @@ body.mobile-mode .about-link-btn {
 
 <div id="deviceToggle" title="切換設備模式">💻</div>
 
-<h3>應用程式資訊</h3>
-<p>
-    <strong>區段勘查小幫手</strong><br/>
-    版本：v1.1.6<br/>
-    發行日期：2026年08月12日<br/>
-    開發者：請填入實際開發者或機關名稱<br/>
-    程式碼授權：MIT License
-</p>
+<!-- ========== 關於/授權模態視窗 ========== -->
+<div id="aboutModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>🔒 關於與授權</h2>
+            <button class="modal-close" onclick="closeAboutModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <h3>應用程式資訊</h3>
+            <p>
+                <strong>區段勘查小幫手</strong><br/>
+                版本: v1.1.6 (修正版)<br/>
+                發行日期: 2026年08月12日<br/>
+                授權: MIT License + ODbL Attribution
+            </p>
 
-<h3>一、地圖資料來源與授權</h3>
-<ul>
-    <li>
-        <strong>OpenStreetMap（OSM）</strong><br/>
-        © OpenStreetMap contributors<br/>
-        地理資料依 Open Data Commons Open Database
-        License (ODbL) 1.0 授權。<br/>
-        <a href="https://www.openstreetmap.org/copyright"
-           target="_blank" rel="noopener">
-           OpenStreetMap 著作權及授權說明
-        </a>
-    </li>
+            <h3>地圖資料來源</h3>
+            <p>
+                本應用使用下列地圖資料與服務：
+            </p>
+            <ul>
+                <li><strong>OpenStreetMap</strong> - © OpenStreetMap contributors，授權: <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a></li>
+                <li><strong>台灣國家基本地圖 (NLSC)</strong> - © 國家地理資訊系統中心，提供 EMAP/PHOTO/CADASTRAL 圖層</li>
+                <li><strong>新北市都市計畫圖</strong> - © 新北市政府城鄉發展局</li>
+                <li><strong>Overpass API</strong> - POI 數據查詢服務，授權: ODbL</li>
+                <li><strong>OSRM</strong> - 開源路線規劃服務</li>
+            </ul>
 
-    <li>
-        <strong>內政部國土測繪中心（NLSC）</strong><br/>
-        提供 EMAP 電子地圖、PHOTO2 正射影像、
-        CADASTRAL 地籍圖等圖資服務。<br/>
-        使用時應依該中心服務使用條款註明資料來源，
-        並遵守相關使用限制。<br/>
-        <a href="https://maps.nlsc.gov.tw/pro/use_clause.jsp"
-           target="_blank" rel="noopener">
-           國土測繪圖資服務雲使用條款
-        </a>
-    </li>
+            <h3>開源套件授權</h3>
+            <div class="license-list">
+                <div class="license-item">
+                    <strong>Leaflet</strong>
+                    <p style="margin: 4px 0; font-size: 13px;">地圖框架</p>
+                    <small>MIT License</small>
+                </div>
+                <div class="license-item">
+                    <strong>shpjs</strong>
+                    <p style="margin: 4px 0; font-size: 13px;">Shapefile 解析與轉換</p>
+                    <small>MIT License</small>
+                </div>
+                <div class="license-item">
+                    <strong>Turf.js</strong>
+                    <p style="margin: 4px 0; font-size: 13px;">地理計算庫</p>
+                    <small>MIT License</small>
+                </div>
+                <div class="license-item">
+                    <strong>XLSX</strong>
+                    <p style="margin: 4px 0; font-size: 13px;">Excel 檔案處理</p>
+                    <small>Apache 2.0 License</small>
+                </div>
+                <div class="license-item">
+                    <strong>JSZip</strong>
+                    <p style="margin: 4px 0; font-size: 13px;">ZIP 檔案處理</p>
+                    <small>MIT License</small>
+                </div>
+                <div class="license-item">
+                    <strong>geotiff</strong>
+                    <p style="margin: 4px 0; font-size: 13px;">GeoTIFF 處理</p>
+                    <small>MIT License</small>
+                </div>
+            </div>
 
-    <li>
-        <strong>新北市政府城鄉發展局</strong><br/>
-        如使用該局提供之都市計畫圖資，
-        應依實際資料來源及政府資料開放授權條款註明出處。
-        <br/>
-        <a href="https://www.planning.ntpc.gov.tw/home.jsp?id=6002ee7aa741d9a3"
-           target="_blank" rel="noopener">
-           新北市政府城鄉發展局資料開放宣告
-        </a>
-    </li>
-</ul>
+            <h3>v1.1.6 修正內容</h3>
+            <ul>
+                <li><strong>修正範圍內標示</strong> - 直線距離及路線距離同時顯示「位於區段範圍內」</li>
+                <li><strong>優先使用門牌位置</strong> - 距離計算優先採用 addr:housenumber 標籤</li>
+                <li><strong>解決都市計畫圖層顯示</strong> - 新增自訂 WMS URL 功能，支援最新官方服務</li>
+                <li><strong>完整的 NLSC WMTS 圖層</strong> - 100% 穩定的官方圖層支援</li>
+                <li><strong>GeoJSON 標籤搜尋</strong> - 快速定位圖層內容</li>
+                <li><strong>匯入圖層多邊形範圍內判斷</strong> - 檢查地標是否在匯入的多邊形範圍內</li>
+            </ul>
 
-<h3>二、外部服務</h3>
-<ul>
-    <li>
-        <strong>Overpass API</strong><br/>
-        提供 OpenStreetMap 地理設施及 POI 資料查詢服務。
-        查詢結果之地理資料依 ODbL 1.0 授權。
-        <a href="https://overpass-api.de/"
-           target="_blank" rel="noopener">服務網站</a>
-    </li>
+            <h3>ODbL 合規聲明</h3>
+            <p>
+                本應用中包含基於 OpenStreetMap 和 Overpass API 的地理數據，
+                根據 Open Data Commons Open Database License (ODbL) v1.0 授權。
+            </p>
 
-    <li>
-        <strong>OSRM（Open Source Routing Machine）</strong><br/>
-        提供道路路線規劃及距離計算服務。
-        <a href="https://project-osrm.org/"
-           target="_blank" rel="noopener">官方網站</a>
-    </li>
-</ul>
+            <h3>隱私政策</h3>
+            <p>
+                <strong>位置數據：</strong> 本應用可能收集您的 GPS 位置資訊用於查詢分析。
+                所有位置數據僅在您的瀏覽器本地處理，不會上傳至伺服器。
+            </p>
 
-<h3>三、開源套件及第三方授權</h3>
-<div class="license-list">
-
-    <div class="license-item">
-        <strong>Leaflet</strong>
-        <p style="margin:4px 0;font-size:13px;">地圖框架</p>
-        <small>BSD 2-Clause License</small>
-    </div>
-
-    <div class="license-item">
-        <strong>shpjs</strong>
-        <p style="margin:4px 0;font-size:13px;">Shapefile 解析與轉換</p>
-        <small>MIT License</small>
-    </div>
-
-    <div class="license-item">
-        <strong>Turf.js</strong>
-        <p style="margin:4px 0;font-size:13px;">地理空間計算</p>
-        <small>MIT License</small>
-    </div>
-
-    <div class="license-item">
-        <strong>SheetJS (XLSX Community Edition)</strong>
-        <p style="margin:4px 0;font-size:13px;">Excel 檔案讀取與匯出</p>
-        <small>Apache License 2.0</small>
-    </div>
-
-    <div class="license-item">
-        <strong>JSZip</strong>
-        <p style="margin:4px 0;font-size:13px;">ZIP 壓縮及解壓縮</p>
-        <small>MIT License（雙重授權）</small>
-    </div>
-
-    <div class="license-item">
-        <strong>geotiff.js</strong>
-        <p style="margin:4px 0;font-size:13px;">GeoTIFF 地理影像處理</p>
-        <small>MIT License</small>
-    </div>
-
-    <div class="license-item">
-        <strong>shp-write</strong>
-        <p style="margin:4px 0;font-size:13px;">Shapefile 匯出</p>
-        <small>BSD 2-Clause License</small>
-    </div>
-
-    <div class="license-item">
-        <strong>Leaflet Routing Machine</strong>
-        <p style="margin:4px 0;font-size:13px;">地圖路線規劃介面</p>
-        <small>ISC License</small>
-    </div>
-
-    <div class="license-item">
-        <strong>html2canvas</strong>
-        <p style="margin:4px 0;font-size:13px;">網頁畫面擷取及匯出輔助</p>
-        <small>MIT License</small>
-    </div>
-
-</div>
-
-<h3>四、ODbL 資料授權聲明</h3>
-<p>
-    本應用部分地理資料來源為 OpenStreetMap，
-    相關資料依 Open Data Commons Open Database
-    License (ODbL) 1.0 授權。
-    使用及散布相關資料時，應遵守該授權條款，
-    並保留必要的來源及著作權聲明。
-</p>
-
-<h3>五、使用限制及免責聲明</h3>
-<p>
-    本應用提供之地理資訊、設施位置、道路路線及距離計算結果，
-    僅供查詢、分析及勘查輔助使用。
-    各項資料可能因來源更新時間、定位誤差、
-    資料完整性及路網狀況而有所差異，
-    不應直接視為法定測量成果或正式認定依據。
-</p>
-<p>
-    本應用部分功能透過第三方地圖及路線服務提供，
-    使用者查詢時，相關座標及查詢資訊可能傳送至
-    外部服務提供者，並應遵守各服務之使用條款。
-</p>
-<p>
-    本應用依現有狀態（AS IS）提供，
-    不保證資料完整性、正確性、即時性及服務持續可用性。
-</p>
+            <h3>使用條款</h3>
+            <p>
+                本應用「按現有狀態」(AS IS) 提供，不承擔任何保證或責任。
+                使用本應用代表您同意本使用條款和隱私政策。
+            </p>
         </div>
     </div>
 </div>
