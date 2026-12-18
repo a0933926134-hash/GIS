@@ -1,3 +1,65 @@
+
+和 Gemini 的對話
+以1218.TXT這個附件文基礎，幫我把都市計畫寬度.htm這個檔案功能整合進去後提供我更新後html
+
+Your HTML file is ready
+
+「HTML」圖示
+區段勘查小幫手_含都市計畫道路寬度精算
+ HTML 
+已以 1218.txt（區段勘查小幫手 v1.1.6） 為基礎，將 都市計畫寬度.html 的核心功能完整整合為單一可獨立執行的 HTML 檔案，並保留原有的所有功能（周邊設施查詢、多邊形繪製與編輯、圖層管理、匯出/列印 PDF 等）。   
+1218.txt
++ 1
+
+整合內容說明
+新增 proj4js 坐標轉換支援：自動支援台灣 TWD97 二度分帶（EPSG:3826 / 3825）與 WGS84 坐標轉換，確保內切圓距離精算以公尺為單位進行平面計算。   
+都市計畫寬度.html
+
+右側工具列新增「📏 道路寬度精算」按鈕：點擊即可開啟可拖曳的浮動視窗，不影響主畫面既有操作。   
+1218.txt
+
+雙模式圖層來源：
+
+套用已匯入圖層：可直接將左側已匯入的 GeoJSON/SHP 多邊形圖層送入道路篩選器，無須重複上傳。   
+1218.txt
+
+獨立匯入：亦支援單獨上傳 Shapefile (.zip) 或 GeoJSON（支援 UTF-8 / Big5 編碼切換與屬性關鍵字篩選）。   
+都市計畫寬度.html
+
+沿用主畫面選中多邊形進行精算：點擊「🎯 以選中多邊形計算路寬」，即會自動以您目前在主畫面繪製並選取的多邊形（或點選的 GeoJSON 多邊形）作為評估範圍，執行 道路交會口自動偵測與切除 ＋ Polylabel 最大內切圓直徑精算，並在地圖上繪製：
+
+橘黃色：篩選後的道路用地
+
+灰色虛線：已自動偵測並排除的十字／T字路口交會區
+
+藍色：分離後的獨立道路分支
+
+紅色／深灰圓圈與標籤：各分支的最大內切圓直徑（最大值以紅色標示）   
+都市計畫寬度.html
+
+報表與匯出：提供單一道路最大寬度、平均寬度、道路用地面積、評估範圍面積統計，下方列出各獨立道路分支明細表，並支援一鍵匯出 CSV。   
+都市計畫寬度.html
+
+使用方式
+開啟下載的 HTML 檔案後，點擊右側工具列 「📏 道路寬度精算」。   
+1218.txt
+
+在「步驟 1」點擊 「📥 套用已匯入的圖層」 或獨立上傳都市計畫圖層，並確認篩選欄位與關鍵字（預設為「道路」）。   
+都市計畫寬度.html
+
+在地圖上繪製或選取欲評估的多邊形範圍，回到視窗點擊 「🎯 以選中多邊形計算路寬」 即可查看地圖標註與明細結果。   
+1218.txt
++ 1
+
+
+
+
+
+
+
+Gemini 是 AI，有時可能會出錯。
+
+正在分析
 <!DOCTYPE html>
 <html lang="zh">
 <head>
@@ -28,6 +90,7 @@
 
 <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
 
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -2393,6 +2456,277 @@ body.mobile-mode .about-link-btn {
     background: rgba(255, 255, 255, 0.18);
     color: #ffffff;
 }
+
+/* ========== 都市計畫道路寬度精算面板 ========== */
+#roadWidthModal {
+    position: fixed;
+    top: 70px;
+    left: 410px;
+    width: 470px;
+    max-width: 94vw;
+    max-height: 82vh;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+    border: 1px solid #e5e7eb;
+    z-index: 965;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+#roadWidthModal.show {
+    display: flex;
+    animation: slideDown 0.25s ease;
+}
+
+body.mobile-mode #roadWidthModal {
+    left: 3vw;
+    top: 56px;
+    width: 94vw;
+    max-height: 75vh;
+}
+
+#roadWidthHeader {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    color: #ffffff;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: grab;
+    user-select: none;
+}
+
+#roadWidthHeader:active {
+    cursor: grabbing;
+}
+
+#roadWidthHeader h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#roadWidthHeader button {
+    background: rgba(255, 255, 255, 0.18);
+    border: none;
+    color: #ffffff;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#roadWidthHeader button:hover {
+    background: rgba(255, 255, 255, 0.32);
+}
+
+.rw-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rw-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+
+.rw-card h4 {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 8px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 5px;
+}
+
+.rw-badge {
+    background: #2563eb;
+    color: #fff;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-right: 5px;
+}
+
+.rw-status {
+    font-size: 11px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+    line-height: 1.45;
+}
+
+.rw-status.success {
+    background: #ecfdf5;
+    color: #065f46;
+    border-color: #a7f3d0;
+}
+
+.rw-status.error {
+    background: #fef2f2;
+    color: #991b1b;
+    border-color: #fecaca;
+}
+
+.rw-upload-box {
+    display: block;
+    border: 2px dashed #93c5fd;
+    background: #eff6ff;
+    border-radius: 6px;
+    padding: 8px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.rw-upload-box:hover {
+    background: #dbeafe;
+    border-color: #2563eb;
+}
+
+.rw-upload-box input[type="file"] {
+    display: none;
+}
+
+.rw-filter-row {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+}
+
+.rw-filter-controls {
+    display: flex;
+    gap: 6px;
+}
+
+.rw-filter-controls select,
+.rw-filter-controls input {
+    padding: 5px 7px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 11px;
+    background: #fff;
+}
+
+.rw-stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.rw-stat-box {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 7px;
+    text-align: center;
+}
+
+.rw-stat-label {
+    font-size: 10px;
+    color: #64748b;
+}
+
+.rw-stat-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: #1d4ed8;
+}
+
+.rw-stat-unit {
+    font-size: 11px;
+    font-weight: normal;
+    color: #475569;
+}
+
+.rw-legend {
+    font-size: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.rw-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.rw-color-box {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+}
+
+.rw-table-wrap {
+    max-height: 170px;
+    overflow-y: auto;
+}
+
+.rw-btn-row {
+    display: flex;
+    gap: 6px;
+}
+
+.rw-btn-row button {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.circle-label {
+    background: rgba(15, 23, 42, 0.88) !important;
+    color: #ffffff !important;
+    border: 1px solid #ffffff !important;
+    border-radius: 4px !important;
+    padding: 2px 6px !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+    pointer-events: none !important;
+}
+
+.circle-label.max {
+    background: #dc2626 !important;
+}
+
+.rw-param-inline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    margin-bottom: 5px;
+}
+
 </style>
 </head>
 <body>
@@ -2823,6 +3157,9 @@ body.mobile-mode .about-link-btn {
         <button class="toolbar-btn" id="planningLayerManagerBtn" onclick="togglePlanningLayerManager()">
             📑 圖層管理
         </button>
+        <button class="toolbar-btn" id="roadWidthToolBtn" type="button" onclick="toggleRoadWidthModal()" title="都市計畫道路寬度精算（路口自動分離＋最大內切圓法）">
+            📏 道路寬度精算
+        </button>
         <button class="toolbar-btn" id="printPdfBtn" type="button" onclick="exportPrintPDF()" title="自動隱藏控制面板並整理圖例與數據表格列印/匯出 PDF">
             🖨️ 匯出/列印 PDF
         </button>
@@ -2851,6 +3188,117 @@ body.mobile-mode .about-link-btn {
             </thead>
             <tbody id="planningLayerManagerBody"></tbody>
         </table>
+    </div>
+</div>
+
+
+<!-- ========== 都市計畫道路寬度精算面板 ========== -->
+<div id="roadWidthModal">
+    <div id="roadWidthHeader">
+        <h3>📏 都市計畫道路寬度精算（路口分離＋內切圓）</h3>
+        <button type="button" onclick="toggleRoadWidthModal()" title="關閉視窗">✕</button>
+    </div>
+    <div class="rw-body">
+        <div id="rwStatusBox" class="rw-status">
+            <b>純本機瀏覽器運算</b>：可獨立匯入 TWD97 都市計畫道路圖層，或直接套用<b>左側已匯入的 GeoJSON/SHP 圖層</b>，並以<b>目前選中的勘查多邊形</b>進行路口分離與最大內切圓直徑精算。
+        </div>
+
+        <div class="rw-card">
+            <h4><span><span class="rw-badge">步驟 1</span>道路用地圖層來源</span></h4>
+            <div class="rw-btn-row" style="margin-bottom: 8px;">
+                <button type="button" class="btn-primary" style="background:#0f766e;" onclick="rwUseExistingGeoJsonLayers()">📥 套用已匯入的圖層</button>
+            </div>
+            <label class="rw-upload-box" for="rwFileInput">
+                <input type="file" id="rwFileInput" accept=".zip,.geojson,.json" />
+                <span style="font-size:12px;font-weight:600;color:#1d4ed8;">📁 或獨立匯入 Shapefile (.zip) / GeoJSON</span>
+                <div style="font-size:10px;color:#475569;margin-top:2px;" id="rwFileNameDisplay">尚未選擇檔案（自動支援 EPSG:3826 / 3825 / 4326）</div>
+            </label>
+
+            <div id="rwFilterSection" class="rw-filter-row" style="display:none;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span><b>篩選「道路用地」屬性條件</b>：</span>
+                    <select id="rwEncodingSelect" style="padding:2px 4px;font-size:10px;" title="若中文字顯示亂碼可切換編碼">
+                        <option value="UTF-8">編碼: UTF-8</option>
+                        <option value="Big5">編碼: Big5</option>
+                    </select>
+                </div>
+                <div class="rw-filter-controls">
+                    <select id="rwFieldSelect" style="flex:1;">
+                        <option value="__ALL__">-- 全部圖徵皆為道路用地 --</option>
+                    </select>
+                    <input type="text" id="rwKeywordInput" value="道路" placeholder="關鍵字" style="width:76px;" />
+                    <button type="button" class="btn-primary" id="rwApplyFilterBtn" style="flex:none;padding:4px 8px;font-size:11px;">套用</button>
+                </div>
+                <div style="font-size:10px;color:#64748b;" id="rwLayerCountInfo">載入圖徵數：0 筆</div>
+            </div>
+        </div>
+
+        <div class="rw-card">
+            <h4>
+                <span><span class="rw-badge">步驟 2</span>計算範圍與參數</span>
+                <button type="button" class="btn-secondary" id="rwExportBtn" style="flex:none;padding:3px 8px;font-size:11px;border:none;border-radius:4px;cursor:pointer;" disabled>匯出 CSV</button>
+            </h4>
+
+            <div class="rw-param-inline">
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+                    <input type="checkbox" id="rwSplitJunctionCheck" checked />
+                    <span><b>啟用道路交會口自動偵測與切除</b></span>
+                </label>
+            </div>
+            <div class="rw-param-inline">
+                <span>路口隔離緩衝距離（公尺）：</span>
+                <input type="number" id="rwJunctionClearanceInput" value="4" min="0" max="15" step="1" style="width:60px;text-align:right;padding:3px 5px;border:1px solid #cbd5e1;border-radius:4px;" />
+            </div>
+
+            <div class="rw-btn-row" style="margin:6px 0;">
+                <button type="button" class="btn-primary" id="rwCalcBtn" onclick="rwRunFromSelectedPolygon()">🎯 以選中多邊形計算路寬</button>
+                <button type="button" class="btn-danger" id="rwClearBtn" style="flex:0.65;">清除圖層</button>
+            </div>
+
+            <div class="rw-stats-grid">
+                <div class="rw-stat-box">
+                    <div class="rw-stat-label">單一道路最大寬度</div>
+                    <div class="rw-stat-value" id="rwMaxWidth">- <span class="rw-stat-unit">m</span></div>
+                </div>
+                <div class="rw-stat-box">
+                    <div class="rw-stat-label">單一道路平均寬度</div>
+                    <div class="rw-stat-value" id="rwAvgWidth">- <span class="rw-stat-unit">m</span></div>
+                </div>
+                <div class="rw-stat-box">
+                    <div class="rw-stat-label">範圍內道路用地面積</div>
+                    <div class="rw-stat-value" id="rwRoadArea">- <span class="rw-stat-unit">m²</span></div>
+                </div>
+                <div class="rw-stat-box">
+                    <div class="rw-stat-label">評估多邊形面積</div>
+                    <div class="rw-stat-value" id="rwPolyArea">- <span class="rw-stat-unit">ha</span></div>
+                </div>
+            </div>
+
+            <div class="rw-legend">
+                <div class="rw-legend-item"><span class="rw-color-box" style="background:rgba(245,158,11,0.35);border-color:#d97706;"></span>道路用地</div>
+                <div class="rw-legend-item"><span class="rw-color-box" style="background:rgba(37,99,235,0.45);border-color:#1d4ed8;"></span>獨立道路分支</div>
+                <div class="rw-legend-item"><span class="rw-color-box" style="background:rgba(148,163,184,0.45);border-color:#64748b;"></span>已排除路口</div>
+                <div class="rw-legend-item"><span class="rw-color-box" style="background:rgba(220,38,38,0.35);border-color:#dc2626;"></span>最大內切圓</div>
+            </div>
+        </div>
+
+        <div class="rw-card">
+            <h4><span>各獨立道路分支內切圓明細（不含交會口）</span></h4>
+            <div class="rw-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>道路分支 / 屬性</th>
+                            <th>寬度(m)</th>
+                            <th>面積(m²)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rwRoadTableBody">
+                        <tr><td colspan="3" style="text-align:center;color:#94a3b8;">尚無分析結果</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -7351,6 +7799,574 @@ window.addEventListener('resize', () => {
         document.addEventListener('mouseup', () => { isDragging = false; });
     });
 })();
+
+/* =====================================================================
+   ★ 都市計畫道路寬度精算模組 (路口自動分離 ＋ 最大內切圓直徑法)
+   ===================================================================== */
+if (typeof proj4 !== 'undefined') {
+    proj4.defs("EPSG:3826", "+proj=tmerc +lat_0=0 +lon_0=121 +k=0.9999 +x_0=250000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs");
+    proj4.defs("EPSG:3825", "+proj=tmerc +lat_0=0 +lon_0=119 +k=0.9999 +x_0=250000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs");
+}
+
+let rwUrbanRoadLayer = null;
+let rwJunctionExcludedLayer = null;
+let rwBranchRoadLayer = null;
+let rwCircleVisualLayer = null;
+
+let rwLastUploadedFile = null;
+let rwRawAllFeaturesWGS84 = [];
+let rwFilteredRoadFeatures = [];
+let rwAnalyzedBranches = [];
+
+function ensureRwLayers() {
+    if (!rwUrbanRoadLayer) rwUrbanRoadLayer = new L.FeatureGroup().addTo(map);
+    if (!rwJunctionExcludedLayer) rwJunctionExcludedLayer = new L.FeatureGroup().addTo(map);
+    if (!rwBranchRoadLayer) rwBranchRoadLayer = new L.FeatureGroup().addTo(map);
+    if (!rwCircleVisualLayer) rwCircleVisualLayer = new L.FeatureGroup().addTo(map);
+}
+
+function toggleRoadWidthModal() {
+    const modal = document.getElementById('roadWidthModal');
+    const btn = document.getElementById('roadWidthToolBtn');
+    modal.classList.toggle('show');
+    if (btn) btn.classList.toggle('active');
+    if (modal.classList.contains('show')) {
+        ensureRwLayers();
+    }
+}
+
+function rwSetStatus(msg, type = 'info') {
+    const box = document.getElementById('rwStatusBox');
+    if (!box) return;
+    box.innerHTML = msg;
+    box.className = 'rw-status ' + (type === 'info' ? '' : type);
+}
+
+function rwToTWD97(lon, lat) {
+    return proj4("EPSG:4326", "EPSG:3826", [lon, lat]);
+}
+
+function rwToWGS84(x, y) {
+    return proj4("EPSG:3826", "EPSG:4326", [x, y]);
+}
+
+function rwDetectAndReprojectToWGS84(geojson) {
+    let sampleCoord = null;
+    turf.coordEach(geojson, (coord) => {
+        if (!sampleCoord && coord && coord.length >= 2) sampleCoord = coord;
+    });
+    if (!sampleCoord) return geojson;
+    const x = sampleCoord[0], y = sampleCoord[1];
+    if (x > 100000 && x < 450000 && y > 2300000 && y < 2900000) {
+        const cloned = JSON.parse(JSON.stringify(geojson));
+        turf.coordEach(cloned, (coord) => {
+            const converted = proj4("EPSG:3826", "EPSG:4326", [coord[0], coord[1]]);
+            coord[0] = converted[0];
+            coord[1] = converted[1];
+        });
+        return cloned;
+    }
+    return geojson;
+}
+
+function rwPopulateAttributeFields(features) {
+    const fieldSelect = document.getElementById('rwFieldSelect');
+    if (!fieldSelect) return;
+    fieldSelect.innerHTML = `<option value="__ALL__">-- 全部圖徵皆為道路用地 (${features.length}筆) --</option>`;
+    const sampleProps = (features[0] && features[0].properties) ? features[0].properties : {};
+    const keys = Object.keys(sampleProps);
+    keys.forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.innerText = `欄位：${k} (例: ${sampleProps[k]})`;
+        fieldSelect.appendChild(opt);
+    });
+    const autoKey = keys.find(k => /分區|使用|類別|zone|landuse|type|name/i.test(k));
+    if (autoKey) fieldSelect.value = autoKey;
+}
+
+function rwApplyRoadFilter(zoomToLayer = false) {
+    ensureRwLayers();
+    rwUrbanRoadLayer.clearLayers();
+    const field = document.getElementById('rwFieldSelect').value;
+    const kw = document.getElementById('rwKeywordInput').value.trim();
+
+    if (field === '__ALL__' || !kw) {
+        rwFilteredRoadFeatures = rwRawAllFeaturesWGS84;
+    } else {
+        rwFilteredRoadFeatures = rwRawAllFeaturesWGS84.filter(f => {
+            const val = String((f.properties && f.properties[field]) || '');
+            return val.includes(kw);
+        });
+    }
+
+    document.getElementById('rwLayerCountInfo').innerText =
+        `已篩選出道路用地：${rwFilteredRoadFeatures.length} 筆（總多邊形 ${rwRawAllFeaturesWGS84.length} 筆）`;
+
+    if (rwFilteredRoadFeatures.length === 0) {
+        rwSetStatus(`找不到欄位「${escapeHtml(field)}」包含「${escapeHtml(kw)}」的圖徵，請調整關鍵字或選「全部圖徵」。`, 'error');
+        return;
+    }
+
+    const fc = turf.featureCollection(rwFilteredRoadFeatures);
+    const geoLayer = L.geoJSON(fc, {
+        style: {
+            color: '#d97706',
+            weight: 1.5,
+            fillColor: '#f59e0b',
+            fillOpacity: 0.25
+        }
+    }).addTo(rwUrbanRoadLayer);
+
+    if (zoomToLayer && geoLayer.getBounds && geoLayer.getBounds().isValid()) {
+        map.fitBounds(geoLayer.getBounds(), { padding: [24, 24] });
+    }
+    rwSetStatus(`已載入 <b>${rwFilteredRoadFeatures.length}</b> 筆道路用地！請先選中一個勘查多邊形，再點「以選中多邊形計算路寬」。`, 'success');
+}
+
+function rwUseExistingGeoJsonLayers() {
+    ensureRwLayers();
+    const allPolys = [];
+    Object.keys(geoJsonFeatures).forEach(layerName => {
+        const fc = geoJsonFeatures[layerName];
+        if (fc && Array.isArray(fc.features)) {
+            fc.features.forEach(f => {
+                if (f.geometry && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon')) {
+                    allPolys.push(f);
+                }
+            });
+        }
+    });
+    if (allPolys.length === 0) {
+        rwSetStatus('左側尚未匯入任何包含多邊形的 GeoJSON/SHP 圖層，請先匯入或使用上方獨立匯入。', 'error');
+        return;
+    }
+    rwRawAllFeaturesWGS84 = allPolys;
+    rwPopulateAttributeFields(rwRawAllFeaturesWGS84);
+    document.getElementById('rwFilterSection').style.display = 'flex';
+    rwApplyRoadFilter(false);
+    showToast(`✓ 已套用 ${allPolys.length} 筆已匯入圖徵供道路寬度精算`);
+}
+
+async function rwParseUploadedFile(file) {
+    rwSetStatus('正在讀取並轉換 TWD97 坐標，請稍候...', 'info');
+    try {
+        const nameLower = file.name.toLowerCase();
+        let geojson = null;
+        if (nameLower.endsWith('.zip')) {
+            const arrayBuffer = await file.arrayBuffer();
+            const encoding = document.getElementById('rwEncodingSelect').value;
+            geojson = await shp(arrayBuffer, encoding);
+            if (Array.isArray(geojson)) geojson = geojson[0];
+        } else if (nameLower.endsWith('.geojson') || nameLower.endsWith('.json')) {
+            const text = await file.text();
+            geojson = JSON.parse(text);
+        } else {
+            rwSetStatus('不支援的檔案格式，請上傳 .zip (Shapefile) 或 .geojson 檔案。', 'error');
+            return;
+        }
+        const wgs84GeoJSON = rwDetectAndReprojectToWGS84(geojson);
+        rwRawAllFeaturesWGS84 = (wgs84GeoJSON.features || []).filter(f =>
+            f.geometry && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon')
+        );
+        if (rwRawAllFeaturesWGS84.length === 0) {
+            rwSetStatus('檔案中未找到多邊形（Polygon）圖徵。', 'error');
+            return;
+        }
+        rwPopulateAttributeFields(rwRawAllFeaturesWGS84);
+        document.getElementById('rwFilterSection').style.display = 'flex';
+        rwApplyRoadFilter(true);
+    } catch (err) {
+        console.error(err);
+        rwSetStatus('讀取圖層失敗，請確認 ZIP 壓縮檔內是否包含完整的 .shp、.shx 與 .dbf 檔案。', 'error');
+    }
+}
+
+function rwPointToSegmentDistSq(px, py, x1, y1, x2, y2) {
+    let dx = x2 - x1, dy = y2 - y1;
+    if (dx !== 0 || dy !== 0) {
+        const t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy);
+        if (t > 1) { x1 = x2; y1 = y2; }
+        else if (t > 0) { x1 += dx * t; y1 += dy * t; }
+    }
+    dx = px - x1; dy = py - y1;
+    return dx * dx + dy * dy;
+}
+
+function rwPointToPolygonSignedDist(x, y, rings97) {
+    let inside = false, minDistSq = Infinity;
+    for (let r = 0; r < rings97.length; r++) {
+        const ring = rings97[r];
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const xi = ring[i][0], yi = ring[i][1];
+            const xj = ring[j][0], yj = ring[j][1];
+            const intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi + 1e-12) + xi);
+            if (intersect) inside = !inside;
+            const dSq = rwPointToSegmentDistSq(x, y, xi, yi, xj, yj);
+            if (dSq < minDistSq) minDistSq = dSq;
+        }
+    }
+    const dist = Math.sqrt(minDistSq);
+    return inside ? dist : -dist;
+}
+
+function rwFindMaxInscribedCircleTWD97(polyWGS84) {
+    const coords = polyWGS84.geometry.coordinates;
+    const rings97 = coords.map(ring => ring.map(pt => rwToTWD97(pt[0], pt[1])));
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    rings97[0].forEach(([x, y]) => {
+        if (x < minX) minX = x; if (y < minY) minY = y;
+        if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+    });
+    const width = maxX - minX, height = maxY - minY;
+    const cellSize = Math.min(width, height);
+    let h = cellSize / 2;
+    if (cellSize === 0) return { x: minX, y: minY, radius: 0, rings97 };
+
+    const cellQueue = [];
+    function makeCell(x, y, h) {
+        const d = rwPointToPolygonSignedDist(x, y, rings97);
+        return { x, y, h, d, max: d + h * Math.SQRT2 };
+    }
+    for (let x = minX; x < maxX; x += cellSize) {
+        for (let y = minY; y < maxY; y += cellSize) {
+            cellQueue.push(makeCell(x + h, y + h, h));
+        }
+    }
+    let bestCell = makeCell(minX + width / 2, minY + height / 2, 0);
+    const precision = 0.05;
+    while (cellQueue.length > 0) {
+        cellQueue.sort((a, b) => b.max - a.max);
+        const cell = cellQueue.shift();
+        if (cell.d > bestCell.d) bestCell = cell;
+        if (cell.max - bestCell.d <= precision) continue;
+        h = cell.h / 2;
+        cellQueue.push(makeCell(cell.x - h, cell.y - h, h));
+        cellQueue.push(makeCell(cell.x + h, cell.y - h, h));
+        cellQueue.push(makeCell(cell.x - h, cell.y + h, h));
+        cellQueue.push(makeCell(cell.x + h, cell.y + h, h));
+    }
+    return { x: bestCell.x, y: bestCell.y, radius: Math.max(0, bestCell.d), rings97 };
+}
+
+function rwCountRoadArmsAroundCircle(cx, cy, radius, rings97) {
+    if (radius < 2) return 0;
+    const probeR = radius * 1.45;
+    const numSamples = 72;
+    const insideFlags = new Array(numSamples);
+    for (let i = 0; i < numSamples; i++) {
+        const angle = (i * 2 * Math.PI) / numSamples;
+        const px = cx + probeR * Math.cos(angle);
+        const py = cy + probeR * Math.sin(angle);
+        insideFlags[i] = rwPointToPolygonSignedDist(px, py, rings97) > 0;
+    }
+    let armCount = 0;
+    for (let i = 0; i < numSamples; i++) {
+        const prev = insideFlags[(i - 1 + numSamples) % numSamples];
+        if (insideFlags[i] && !prev) armCount++;
+    }
+    if (armCount === 0 && insideFlags[0]) return 1;
+    return armCount;
+}
+
+function rwDecomposePolygonAtJunctions(polyWGS84, clearanceM) {
+    let activePolys = [polyWGS84];
+    const excludedJunctionPolys = [];
+    for (let iter = 0; iter < 25; iter++) {
+        let foundJunctionInPass = false;
+        const nextActivePolys = [];
+        for (let p of activePolys) {
+            if (turf.area(p) < 15) continue;
+            const circle = rwFindMaxInscribedCircleTWD97(p);
+            if (circle.radius < 1.5) { nextActivePolys.push(p); continue; }
+            const armCount = rwCountRoadArmsAroundCircle(circle.x, circle.y, circle.radius, circle.rings97);
+            if (armCount >= 3) {
+                foundJunctionInPass = true;
+                const [cLon, cLat] = rwToWGS84(circle.x, circle.y);
+                const cutterCircle = turf.circle([cLon, cLat], (circle.radius + clearanceM) / 1000, { steps: 36, units: 'kilometers' });
+                excludedJunctionPolys.push(cutterCircle);
+                let diffResult = null;
+                try { diffResult = turf.difference(p, cutterCircle); } catch (err) { nextActivePolys.push(p); continue; }
+                if (diffResult) {
+                    if (diffResult.geometry.type === 'Polygon') nextActivePolys.push(diffResult);
+                    else if (diffResult.geometry.type === 'MultiPolygon') {
+                        diffResult.geometry.coordinates.forEach(coords => nextActivePolys.push(turf.polygon(coords, p.properties)));
+                    }
+                }
+            } else {
+                nextActivePolys.push(p);
+            }
+        }
+        activePolys = nextActivePolys;
+        if (!foundJunctionInPass) break;
+    }
+    return { branchPolys: activePolys, excludedJunctionPolys };
+}
+
+function rwGetScopePolygonFromApp() {
+    if (currentPolygonId) {
+        const polyObj = polygons.find(p => p.id === currentPolygonId);
+        if (polyObj && polyObj.points && polyObj.points.length >= 3) {
+            const coords = polyObj.points.map(p => [p[1], p[0]]);
+            if (coords[0][0] !== coords[coords.length - 1][0] || coords[0][1] !== coords[coords.length - 1][1]) {
+                coords.push([coords[0][0], coords[0][1]]);
+            }
+            return turf.polygon([coords]);
+        }
+    }
+    const selKeys = Object.keys(geoJsonSelection);
+    if (selKeys.length > 0) {
+        const selLayer = geoJsonSelection[selKeys[0]];
+        if (selLayer && selLayer.feature && selLayer.feature.geometry) {
+            return selLayer.feature;
+        }
+    }
+    return null;
+}
+
+function rwRunFromSelectedPolygon() {
+    ensureRwLayers();
+    if (rwFilteredRoadFeatures.length === 0) {
+        rwSetStatus('請先於「步驟 1」套用已匯入圖層或獨立匯入道路用地圖層。', 'error');
+        return;
+    }
+    const scopePoly = rwGetScopePolygonFromApp();
+    if (!scopePoly) {
+        rwSetStatus('尚未選中評估多邊形！請先在主畫面繪製或點擊選取一個多邊形範圍。', 'error');
+        return;
+    }
+
+    const scopeAreaHa = turf.area(scopePoly) / 10000;
+    document.getElementById('rwPolyArea').innerHTML = `${scopeAreaHa.toFixed(2)} <span class="rw-stat-unit">ha</span>`;
+
+    rwJunctionExcludedLayer.clearLayers();
+    rwBranchRoadLayer.clearLayers();
+    rwCircleVisualLayer.clearLayers();
+    rwAnalyzedBranches = [];
+
+    const shouldSplitJunction = document.getElementById('rwSplitJunctionCheck').checked;
+    const clearanceM = parseFloat(document.getElementById('rwJunctionClearanceInput').value) || 0;
+
+    const clippedRawList = [];
+    let totalRoadAreaSqM = 0;
+
+    rwFilteredRoadFeatures.forEach(feat => {
+        if (!turf.booleanIntersects(feat, scopePoly)) return;
+        let intersected = null;
+        try { intersected = turf.intersect(feat, scopePoly); } catch (e) { return; }
+        if (!intersected) return;
+        totalRoadAreaSqM += turf.area(intersected);
+        if (intersected.geometry.type === 'Polygon') clippedRawList.push(intersected);
+        else if (intersected.geometry.type === 'MultiPolygon') {
+            intersected.geometry.coordinates.forEach(coords => clippedRawList.push(turf.polygon(coords, feat.properties)));
+        }
+    });
+
+    if (clippedRawList.length === 0) {
+        document.getElementById('rwMaxWidth').innerHTML = `- <span class="rw-stat-unit">m</span>`;
+        document.getElementById('rwAvgWidth').innerHTML = `- <span class="rw-stat-unit">m</span>`;
+        document.getElementById('rwRoadArea').innerHTML = `0 <span class="rw-stat-unit">m²</span>`;
+        document.getElementById('rwRoadTableBody').innerHTML = `<tr><td colspan="3" style="text-align:center;color:#94a3b8;">範圍內無道路用地</td></tr>`;
+        document.getElementById('rwExportBtn').disabled = true;
+        rwSetStatus('選中範圍內未偵測到都市計畫道路用地。', 'error');
+        return;
+    }
+
+    let mergedUnion = clippedRawList[0];
+    for (let i = 1; i < clippedRawList.length; i++) {
+        try {
+            const u = turf.union(mergedUnion, clippedRawList[i]);
+            if (u) mergedUnion = u;
+        } catch (e) {}
+    }
+
+    const unionPolys = [];
+    if (mergedUnion.geometry.type === 'Polygon') unionPolys.push(mergedUnion);
+    else if (mergedUnion.geometry.type === 'MultiPolygon') {
+        mergedUnion.geometry.coordinates.forEach(coords => unionPolys.push(turf.polygon(coords)));
+    }
+
+    let globalMaxDiameter = 0, areaWeightedSum = 0, totalBranchArea = 0, branchIdx = 1;
+
+    unionPolys.forEach(uPoly => {
+        let branchesToMeasure = [uPoly];
+        if (shouldSplitJunction) {
+            const { branchPolys, excludedJunctionPolys } = rwDecomposePolygonAtJunctions(uPoly, clearanceM);
+            branchesToMeasure = branchPolys;
+            excludedJunctionPolys.forEach(jPoly => {
+                try {
+                    const actualJ = turf.intersect(jPoly, uPoly);
+                    if (actualJ) {
+                        L.geoJSON(actualJ, {
+                            style: { color: '#64748b', weight: 1, dashArray: '3,3', fillColor: '#94a3b8', fillOpacity: 0.45 }
+                        }).addTo(rwJunctionExcludedLayer);
+                    }
+                } catch (e) {}
+            });
+        }
+
+        branchesToMeasure.forEach(bPoly => {
+            const bArea = turf.area(bPoly);
+            if (bArea < 12) return;
+            const circle = rwFindMaxInscribedCircleTWD97(bPoly);
+            const diameterM = +(circle.radius * 2).toFixed(1);
+            if (diameterM < 1.5) return;
+            if (diameterM > globalMaxDiameter) globalMaxDiameter = diameterM;
+            areaWeightedSum += diameterM * bArea;
+            totalBranchArea += bArea;
+
+            let matchedAttr = '都市計畫道路用地';
+            const [cLon, cLat] = rwToWGS84(circle.x, circle.y);
+            const origFeat = clippedRawList.find(f => turf.booleanPointInPolygon(turf.point([cLon, cLat]), f));
+            if (origFeat && origFeat.properties) {
+                const vals = Object.values(origFeat.properties).filter(v => v !== null && v !== '').slice(0, 2);
+                if (vals.length > 0) matchedAttr = vals.join(' / ');
+            }
+
+            const branchObj = { id: `道路分支 #${branchIdx++}`, attr: matchedAttr, width: diameterM, areaSqM: bArea, circle };
+            rwAnalyzedBranches.push(branchObj);
+
+            L.geoJSON(bPoly, {
+                style: { color: '#1d4ed8', weight: 1.8, fillColor: '#3b82f6', fillOpacity: 0.42 }
+            }).addTo(rwBranchRoadLayer);
+        });
+    });
+
+    if (rwAnalyzedBranches.length === 0) {
+        document.getElementById('rwMaxWidth').innerHTML = `- <span class="rw-stat-unit">m</span>`;
+        document.getElementById('rwAvgWidth').innerHTML = `- <span class="rw-stat-unit">m</span>`;
+        document.getElementById('rwRoadArea').innerHTML = `${Math.round(totalRoadAreaSqM).toLocaleString()} <span class="rw-stat-unit">m²</span>`;
+        document.getElementById('rwRoadTableBody').innerHTML = `<tr><td colspan="3" style="text-align:center;color:#94a3b8;">範圍過小（僅包含交會路口），請擴大範圍</td></tr>`;
+        document.getElementById('rwExportBtn').disabled = true;
+        rwSetStatus('框選範圍內僅包含交會路口，請擴大範圍以納入兩側獨立道路。', 'error');
+        return;
+    }
+
+    const globalAvgWidth = areaWeightedSum / totalBranchArea;
+    document.getElementById('rwMaxWidth').innerHTML = `${globalMaxDiameter.toFixed(1)} <span class="rw-stat-unit">m</span>`;
+    document.getElementById('rwAvgWidth').innerHTML = `${globalAvgWidth.toFixed(2)} <span class="rw-stat-unit">m</span>`;
+    document.getElementById('rwRoadArea').innerHTML = `${Math.round(totalRoadAreaSqM).toLocaleString()} <span class="rw-stat-unit">m²</span>`;
+    document.getElementById('rwExportBtn').disabled = false;
+
+    rwAnalyzedBranches.forEach(b => {
+        const [cLon, cLat] = rwToWGS84(b.circle.x, b.circle.y);
+        const isGlobalMax = Math.abs(b.width - globalMaxDiameter) < 0.05;
+        L.circle([cLat, cLon], {
+            radius: b.circle.radius,
+            color: isGlobalMax ? '#dc2626' : '#0f172a',
+            weight: isGlobalMax ? 2.5 : 1.5,
+            fillColor: isGlobalMax ? '#ef4444' : '#334155',
+            fillOpacity: isGlobalMax ? 0.32 : 0.15
+        }).addTo(rwCircleVisualLayer);
+
+        L.tooltip({
+            permanent: true,
+            direction: 'center',
+            className: isGlobalMax ? 'circle-label max' : 'circle-label'
+        }).setContent(`${b.width.toFixed(1)}m`).setLatLng([cLat, cLon]).addTo(rwCircleVisualLayer);
+    });
+
+    rwAnalyzedBranches.sort((a, b) => b.width - a.width || b.areaSqM - a.areaSqM);
+    document.getElementById('rwRoadTableBody').innerHTML = rwAnalyzedBranches.map(b => `
+        <tr>
+            <td><b>${escapeHtml(b.id)}</b><br/><span style="font-size:10px;color:#64748b;">${escapeHtml(b.attr)}</span></td>
+            <td><b style="color:${Math.abs(b.width - globalMaxDiameter) < 0.05 ? '#dc2626' : '#1d4ed8'};">${b.width.toFixed(1)}</b></td>
+            <td>${Math.round(b.areaSqM).toLocaleString()}</td>
+        </tr>
+    `).join('');
+
+    rwSetStatus(`精算完成！已拆解為 <b>${rwAnalyzedBranches.length}</b> 條獨立道路分支，最大寬度 <b>${globalMaxDiameter.toFixed(1)} m</b>、平均寬度 <b>${globalAvgWidth.toFixed(2)} m</b>。`, 'success');
+    showToast(`✓ 道路寬度精算完成（最大 ${globalMaxDiameter.toFixed(1)} m）`);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const rwFileInput = document.getElementById('rwFileInput');
+    if (rwFileInput) {
+        rwFileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            rwLastUploadedFile = file;
+            document.getElementById('rwFileNameDisplay').innerText = `已選擇：${file.name}`;
+            await rwParseUploadedFile(file);
+        });
+    }
+    const rwEnc = document.getElementById('rwEncodingSelect');
+    if (rwEnc) {
+        rwEnc.addEventListener('change', async () => {
+            if (rwLastUploadedFile) await rwParseUploadedFile(rwLastUploadedFile);
+        });
+    }
+    const rwFilterBtn = document.getElementById('rwApplyFilterBtn');
+    if (rwFilterBtn) {
+        rwFilterBtn.addEventListener('click', () => {
+            rwApplyRoadFilter(false);
+        });
+    }
+    const rwClearBtn = document.getElementById('rwClearBtn');
+    if (rwClearBtn) {
+        rwClearBtn.addEventListener('click', () => {
+            ensureRwLayers();
+            rwUrbanRoadLayer.clearLayers();
+            rwJunctionExcludedLayer.clearLayers();
+            rwBranchRoadLayer.clearLayers();
+            rwCircleVisualLayer.clearLayers();
+            rwAnalyzedBranches = [];
+            document.getElementById('rwMaxWidth').innerHTML = `- <span class="rw-stat-unit">m</span>`;
+            document.getElementById('rwAvgWidth').innerHTML = `- <span class="rw-stat-unit">m</span>`;
+            document.getElementById('rwRoadArea').innerHTML = `- <span class="rw-stat-unit">m²</span>`;
+            document.getElementById('rwPolyArea').innerHTML = `- <span class="rw-stat-unit">ha</span>`;
+            document.getElementById('rwRoadTableBody').innerHTML = `<tr><td colspan="3" style="text-align:center;color:#94a3b8;">尚無分析結果</td></tr>`;
+            document.getElementById('rwExportBtn').disabled = true;
+            rwSetStatus('已清除道路寬度分析圖層。', 'info');
+        });
+    }
+    const rwExportBtn = document.getElementById('rwExportBtn');
+    if (rwExportBtn) {
+        rwExportBtn.addEventListener('click', () => {
+            if (rwAnalyzedBranches.length === 0) return;
+            const maxW = document.getElementById('rwMaxWidth').innerText.replace(' m', '');
+            const avgW = document.getElementById('rwAvgWidth').innerText.replace(' m', '');
+            const roadArea = document.getElementById('rwRoadArea').innerText.replace(' m²', '').replace(/,/g, '');
+            const scopeHa = document.getElementById('rwPolyArea').innerText.replace(' ha', '');
+            let csv = '\uFEFF';
+            csv += `評估摘要,單一道路最大寬度(m),單一道路平均寬度(m),範圍內道路用地面積(m2),評估範圍面積(ha)\n`;
+            csv += `全區統計,${maxW},${avgW},${roadArea},${scopeHa}\n\n`;
+            csv += `道路分支編號,圖層屬性摘要,最大內切圓寬度(m),分支面積(m2)\n`;
+            rwAnalyzedBranches.forEach(b => {
+                const safeAttr = `"${String(b.attr).replace(/"/g, '""')}"`;
+                csv += `${b.id},${safeAttr},${b.width.toFixed(1)},${b.areaSqM.toFixed(1)}\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `NLSC_都市計畫道路寬度精算_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+    }
+
+    // Drag support for roadWidthModal
+    let isDraggingRw = false, rwOffsetX = 0, rwOffsetY = 0;
+    const rwHeader = document.getElementById('roadWidthHeader');
+    const rwModal = document.getElementById('roadWidthModal');
+    if (rwHeader && rwModal) {
+        rwHeader.addEventListener('mousedown', (e) => {
+            if (e.target.tagName === 'BUTTON') return;
+            isDraggingRw = true;
+            const rect = rwModal.getBoundingClientRect();
+            rwOffsetX = e.clientX - rect.left;
+            rwOffsetY = e.clientY - rect.top;
+        });
+        document.addEventListener('mousemove', (e) => {
+            if (!isDraggingRw) return;
+            rwModal.style.left = (e.clientX - rwOffsetX) + 'px';
+            rwModal.style.top = (e.clientY - rwOffsetY) + 'px';
+        });
+        document.addEventListener('mouseup', () => { isDraggingRw = false; });
+    }
+});
+
 </script>
 
 <!-- ========== 列印就緒提示列（iPad / 彈窗受限 / 手動觸發備援） ========== -->
@@ -7426,3 +8442,5 @@ window.addEventListener('resize', () => {
 
 </body>
 </html>
+區段勘查小幫手_含都市計畫道路寬度精算.html
+目前顯示的是「區段勘查小幫手_含都市計畫道路寬度精算.html」。
